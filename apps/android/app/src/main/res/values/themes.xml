@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark window so there is no white flash before Compose draws; the app draws edge to edge. -->
+    <style name="Theme.SyncWave" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B0720</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#7C5CFF</item>
+    </style>
+</resources>

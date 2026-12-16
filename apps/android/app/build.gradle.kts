@@ -13,6 +13,10 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+        // The relay the app talks to, baked in so nobody types a URL. Override at build time:
+        //   gradle :app:assembleRelease -PsyncwaveRelay=https://your-relay.onrender.com
+        val relay = (project.findProperty("syncwaveRelay") as String?) ?: "https://syncwave-relay.onrender.com"
+        buildConfigField("String", "DEFAULT_RELAY_URL", "\"$relay\"")
     }
     buildTypes {
         release {
@@ -20,7 +24,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

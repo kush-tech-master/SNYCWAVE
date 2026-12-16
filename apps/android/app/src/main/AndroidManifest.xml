@@ -14,7 +14,9 @@
         android:label="@string/app_name"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/Theme.SyncWave">
         <!-- cleartext is allowed so a laptop running SyncWave Local on the LAN (http://192.168.x.x:4000) works;
              restrict it with a network security config for a store release that only targets https relays -->
         <activity android:name=".MainActivity" android:exported="true">

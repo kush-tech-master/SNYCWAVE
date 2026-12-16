@@ -1,3 +1,5 @@
+<p align="center"><img src="branding/cover.png" alt="SyncWave - every speaker, one moment" width="800"></p>
+
 # SyncWave
 
 Stream a laptop's audio (a browser tab, or on Windows the whole system) to every phone in the room, **in sync**.

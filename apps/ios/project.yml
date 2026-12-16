@@ -17,12 +17,15 @@ targets:
     entitlements:
       path: App/SyncWaveHost.entitlements
       properties: { com.apple.security.application-groups: [group.com.syncwave.host] }
-    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.syncwave.host }
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.syncwave.host, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor, SYNCWAVE_RELAY_URL: "https://syncwave-relay.onrender.com" }
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: SyncWave
-        UILaunchScreen: {}
+        # the relay the app talks to, baked in so nobody types a URL (override: xcodebuild SYNCWAVE_RELAY_URL=https://...)
+        SyncWaveRelayURL: $(SYNCWAVE_RELAY_URL)
+        UILaunchScreen: { UIColorName: LaunchBackground }
+        UIUserInterfaceStyle: Dark
         # keeps the audio engine and the relay connection alive with the screen locked / app in the background
         UIBackgroundModes: [audio]
         # a laptop running SyncWave Local is reached by its LAN address over plain http

@@ -17,8 +17,10 @@ Both services deploy from a GitHub repo. Make sure `git push` works for the acco
 1. vercel.com → Add New Project → import the repo.
 2. **Root Directory: `apps/web`**. Framework: Next.js. Keep "Include source files outside of the Root Directory" ON
    (the web app imports `packages/shared`).
-3. Environment variable: `SYNCWAVE_SERVER_URL=https://syncwave-relay.onrender.com`.
-4. Deploy, then put the Vercel URL into the relay's `CORS_ORIGINS` on Render and redeploy the relay.
+3. Settings → Build and Deployment → **Install Command** (override): `cd ../.. && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install`.
+   (Vercel's default install did not link the `@syncwave/shared` workspace, and `npm ci` fails on the lockfile's missing esbuild platform entries.)
+4. Environment variable: `SYNCWAVE_SERVER_URL=https://syncwave-relay.onrender.com`.
+5. Deploy, then put the Vercel URL into the relay's `CORS_ORIGINS` on Render and redeploy the relay.
 
 ## 4. Keep the relay awake (free tier sleeps after ~15 min idle)
 Create a free UptimeRobot (or cron-job.org) HTTP monitor on `<relay-url>/healthz` every 5 minutes.

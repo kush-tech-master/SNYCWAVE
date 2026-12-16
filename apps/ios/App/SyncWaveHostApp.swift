@@ -4,12 +4,30 @@ import SyncWaveKit
 
 @main
 struct SyncWaveHostApp: App {
+    init() {
+        let bar = UITabBarAppearance()
+        bar.configureWithOpaqueBackground()
+        bar.backgroundColor = UIColor(SW.card)
+        bar.shadowColor = UIColor(SW.outline.opacity(0.5))
+        let dim = UIColor(SW.dim), on = UIColor(SW.aqua)
+        for item in [bar.stackedLayoutAppearance, bar.inlineLayoutAppearance, bar.compactInlineLayoutAppearance] {
+            item.normal.iconColor = dim
+            item.normal.titleTextAttributes = [.foregroundColor: dim]
+            item.selected.iconColor = on
+            item.selected.titleTextAttributes = [.foregroundColor: on]
+        }
+        UITabBar.appearance().standardAppearance = bar
+        UITabBar.appearance().scrollEdgeAppearance = bar
+    }
+
     var body: some Scene {
         WindowGroup {
             TabView {
-                ListenView().tabItem { Label("Listen", systemImage: "speaker.wave.2") }
+                ListenView().tabItem { Label("Listen", systemImage: "headphones") }
                 ContentView().tabItem { Label("Host", systemImage: "dot.radiowaves.left.and.right") }
             }
+            .accentColor(SW.aqua)
+            .preferredColorScheme(.dark)
         }
     }
 }
@@ -26,42 +44,46 @@ struct BroadcastPicker: UIViewRepresentable {
 }
 
 struct ContentView: View {
-    @State private var server = UserDefaults.standard.string(forKey: "server") ?? "https://"
+    private let server = SW.relayURL
     @State private var code = ""
     @State private var busy = false
     @State private var error = ""
 
     var body: some View {
-        NavigationView {
-            Form {
-                Section("Relay") {
-                    TextField("https://relay.example.com", text: $server)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.URL)
-                        .autocorrectionDisabled()
+        SwScreen {
+            BrandHeader(subtitle: "Host from this iPhone")
+            if code.isEmpty {
+                SwCard {
+                    SectionLabel("New room")
+                    Text("Create a room, then share this iPhone's audio to every phone that joins.")
+                        .font(.subheadline).foregroundColor(SW.dim)
+                    Button(busy ? "Creating…" : "Create a room") { Task { await create() } }
+                        .buttonStyle(GradientButtonStyle()).disabled(busy).padding(.top, 20)
                 }
-                Section("Room") {
-                    if code.isEmpty {
-                        Button(busy ? "Creating…" : "Create a room") { Task { await create() } }.disabled(busy)
-                    } else {
-                        Text(code).font(.system(size: 40, weight: .heavy, design: .monospaced))
-                        Text("Phones join at \(server) with this code.").font(.footnote)
-                    }
+            } else {
+                SwCard {
+                    HStack { Spacer(); WaveOrb(active: false); Spacer() }
+                    Text("ROOM CODE").font(.caption).tracking(2).foregroundColor(SW.dim).frame(maxWidth: .infinity).padding(.top, 12)
+                    RoomCodeText(code: code)
+                    Text("Open SyncWave on another phone and enter this code.")
+                        .font(.footnote).foregroundColor(SW.dim).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 8)
                 }
-                if !code.isEmpty {
-                    Section("Share this iPhone's audio") {
-                        HStack {
-                            Text("Tap, then “Start Broadcast”")
-                            Spacer()
-                            BroadcastPicker().frame(width: 64, height: 64)
+                SwCard {
+                    SectionLabel("Share this iPhone's audio")
+                    HStack(spacing: 16) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Tap, then “Start Broadcast”").font(.headline).foregroundColor(SW.text)
+                            Text("Everything this iPhone plays (except apps that block capture) streams to the room until you stop the broadcast from the red status bar.")
+                                .font(.footnote).foregroundColor(SW.dim)
                         }
-                        Text("Everything this iPhone plays (except apps that block capture) streams to the room until you stop the broadcast from the red status bar.")
-                            .font(.footnote)
+                        Spacer(minLength: 0)
+                        BroadcastPicker().frame(width: 64, height: 64)
+                            .background(Circle().fill(SW.primary))
+                            .clipShape(Circle())
                     }
                 }
-                if !error.isEmpty { Text(error).foregroundColor(.red) }
             }
-            .navigationTitle("SyncWave Host")
+            if !error.isEmpty { Notice(text: error) }
         }
     }
 
@@ -73,7 +95,6 @@ struct ContentView: View {
         do {
             let room = try await RelayHost.createRoom(base: url)
             SharedConfig(server: server, code: room.code, adminKey: room.adminKey, deviceName: UIDevice.current.name).save()
-            UserDefaults.standard.set(server, forKey: "server")
             code = room.code
         } catch {
             self.error = "Could not create a room: \(error)"
