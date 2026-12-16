@@ -7,11 +7,19 @@ struct ListenView: View {
     private let server = SW.relayURL
     @State private var code = ""
     @State private var pin = ""
+    @State private var scanning = false
     @State private var name = UserDefaults.standard.string(forKey: "sw.name") ?? ListenSession.defaultName
     var body: some View {
         SwScreen {
             BrandHeader(subtitle: session.active ? "Connected to a room" : "Every speaker. One moment.")
             if session.active { playing } else { joinForm }
+        }
+        .sheet(isPresented: $scanning) {
+            QRScanSheet { scanned in
+                code = scanned
+                UserDefaults.standard.set(name, forKey: "sw.name")
+                Task { await session.join(server: server, input: scanned, pin: pin, name: name) }
+            }
         }
     }
 
@@ -31,6 +39,10 @@ struct ListenView: View {
                 .buttonStyle(GradientButtonStyle())
                 .disabled(session.busy || code.isEmpty)
                 .padding(.top, 20)
+                Button { scanning = true } label: {
+                    Label("Scan QR code", systemImage: "qrcode.viewfinder")
+                }
+                .buttonStyle(OutlineButtonStyle(color: SW.aqua)).padding(.top, 12)
             }
             if !session.errorText.isEmpty { Notice(text: session.errorText) }
         }

@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -250,3 +251,28 @@ fun swSwitchColors() = SwitchDefaults.colors(
 fun swSliderColors() = SliderDefaults.colors(thumbColor = SW.Aqua, activeTrackColor = SW.Violet, inactiveTrackColor = SW.CardHi)
 
 val CodeKeyboard = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii)
+
+/** A QR code (black on white, with the quiet zone) for [content]. */
+@Composable
+fun QrImage(content: String, size: Dp = 180.dp) {
+    val bitmap = androidx.compose.runtime.remember(content) {
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(
+            content, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0, mapOf(com.google.zxing.EncodeHintType.MARGIN to 1),
+        )
+        val px = IntArray(m.width * m.height) { if (m.get(it % m.width, it / m.width)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+        android.graphics.Bitmap.createBitmap(px, m.width, m.height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    Box(Modifier.clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp)) {
+        Image(bitmap, "QR code to join this room", Modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+    }
+}
+
+@Composable
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier.fillMaxWidth().height(54.dp).clip(shape).border(1.5.dp, SW.Aqua.copy(alpha = 0.7f), shape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = SW.Aqua, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+}

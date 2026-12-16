@@ -307,7 +307,8 @@ class ListenClient(
         /** Finds the relay that hosts [parsed]'s room: the link's origin, the same host on :4000, then the typed address. */
         suspend fun findRoom(parsed: JoinLink.Parsed, typedServer: String): Result<Pair<String, RoomInfo>> = withContext(Dispatchers.IO) {
             val candidates = ArrayList<String>()
-            parsed.server?.let { s ->
+            // an https link is the public website (the relay is the app's built-in address); only a LAN http link is a relay itself
+            parsed.server?.takeIf { it.startsWith("http://") }?.let { s ->
                 candidates.add(s)
                 Regex("^(https?://[^/:]+)(:\\d+)?$").find(s)?.let { m -> if (m.groupValues[2] != ":4000") candidates.add(m.groupValues[1] + ":4000") }
             }

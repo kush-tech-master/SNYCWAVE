@@ -48,18 +48,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.syncwave.protocol.JoinLink
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Account.init(this)
         // draw behind the system bars (mandatory on Android 15) and keep their icons light on our dark UI
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AColor.TRANSPARENT),
@@ -102,6 +110,32 @@ class MainActivity : ComponentActivity() {
         var busy by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* the service runs either way */ }
+
+        val join: (String) -> Unit = join@{ input ->
+                        error = ""
+                        val parsed = JoinLink.parse(input)
+                        if (parsed == null) { error = "Enter the 5-character room code (or paste the room link)."; return@join }
+                        busy = true
+                        scope.launch {
+                            ListenClient.findRoom(parsed, server).onSuccess { (base, room) ->
+                                needsPin = room.hasPin
+                                if (room.hasPin && pin.isEmpty()) {
+                                    error = "This room is protected. Enter its PIN."
+                                } else {
+                                    prefs.edit().putString("name", name).apply()
+                                    if (android.os.Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    startForegroundService(
+                                        Intent(this@MainActivity, ListenService::class.java)
+                                            .putExtra(ListenService.EXTRA_SERVER, base)
+                                            .putExtra(ListenService.EXTRA_CODE, parsed.code)
+                                            .putExtra(ListenService.EXTRA_PIN, pin)
+                                            .putExtra(ListenService.EXTRA_NAME, name),
+                                    )
+                                }
+                            }.onFailure { error = it.message ?: "Could not join." }
+                            busy = false
+                        }
+        }
 
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
@@ -155,30 +189,13 @@ class MainActivity : ComponentActivity() {
                         textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 3.sp))
                     if (needsPin) SwField(pin, { pin = it }, "Room PIN", visual = PasswordVisualTransformation(), modifier = Modifier.padding(top = 12.dp))
                     SwField(name, { name = it }, "Your device name", modifier = Modifier.padding(top = 12.dp))
-                    GradientButton(if (busy) "Joining…" else "Join & turn on sound", enabled = !busy && code.isNotBlank(), modifier = Modifier.padding(top = 20.dp), onClick = {
+                    GradientButton(if (busy) "Joining…" else "Join & turn on sound", enabled = !busy && code.isNotBlank(), modifier = Modifier.padding(top = 20.dp), onClick = { join(code) })
+                    GhostButton("Scan QR code", modifier = Modifier.padding(top = 12.dp), onClick = {
                         error = ""
-                        val parsed = JoinLink.parse(code)
-                        if (parsed == null) { error = "Enter the 5-character room code (or paste the room link)."; return@GradientButton }
-                        busy = true
-                        scope.launch {
-                            ListenClient.findRoom(parsed, server).onSuccess { (base, room) ->
-                                needsPin = room.hasPin
-                                if (room.hasPin && pin.isEmpty()) {
-                                    error = "This room is protected. Enter its PIN."
-                                } else {
-                                    prefs.edit().putString("name", name).apply()
-                                    if (android.os.Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    startForegroundService(
-                                        Intent(this@MainActivity, ListenService::class.java)
-                                            .putExtra(ListenService.EXTRA_SERVER, base)
-                                            .putExtra(ListenService.EXTRA_CODE, parsed.code)
-                                            .putExtra(ListenService.EXTRA_PIN, pin)
-                                            .putExtra(ListenService.EXTRA_NAME, name),
-                                    )
-                                }
-                            }.onFailure { error = it.message ?: "Could not join." }
-                            busy = false
-                        }
+                        val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+                        GmsBarcodeScanning.getClient(this@MainActivity, opts).startScan()
+                            .addOnSuccessListener { b -> b.rawValue?.let { code = it; join(it) } }
+                            .addOnFailureListener { e -> if (e !is com.google.android.gms.common.api.ApiException || e.statusCode != 16) error = "Could not open the scanner: ${e.message}" }
                     })
                 }
                 val last = ui.fatal
@@ -191,10 +208,29 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun HostScreen() {
         val server = BuildConfig.DEFAULT_RELAY_URL
+        val account by Account.name.collectAsState()
         var room by remember { mutableStateOf<CreatedRoom?>(null) }
+        var saved by remember { mutableStateOf<List<SavedRoom>>(emptyList()) }
         var error by remember { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
         var sharing by remember { mutableStateOf(false) }
+        var email by remember { mutableStateOf("") }
+        var password by remember { mutableStateOf("") }
+        var displayName by remember { mutableStateOf("") }
+        var registering by remember { mutableStateOf(false) }
+        var newName by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
+
+        fun run(block: suspend () -> Unit) {
+            error = ""
+            busy = true
+            scope.launch {
+                try { block() } catch (e: Exception) { error = e.message ?: "Something went wrong." }
+                busy = false
+            }
+        }
+        fun reload() = run { saved = Account.savedRooms() }
+        androidx.compose.runtime.LaunchedEffect(account) { if (account != null) runCatching { saved = Account.savedRooms() } else saved = emptyList() }
 
         val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
             val data = r.data
@@ -223,24 +259,59 @@ class MainActivity : ComponentActivity() {
             BrandHeader("Host from this phone")
             val rm = room
             if (rm == null) {
-                SwCard {
-                    SectionLabel("New room")
-                    Text("Create a room, then share this phone's audio to every phone that joins.", color = SW.TextDim, fontSize = 14.sp)
-                    GradientButton("Create a room", modifier = Modifier.padding(top = 20.dp), onClick = {
-                        error = ""
-                        scope.launch {
-                            runCatching { RelayHost.createRoom(server) }
-                                .onSuccess { room = it }
-                                .onFailure { error = "Could not create a room: ${it.message}" }
+                if (account == null) {
+                    SwCard {
+                        SectionLabel(if (registering) "Create an account" else "Sign in to save rooms")
+                        Text("A saved room keeps the same code every time, so you just open it and start streaming.", color = SW.TextDim, fontSize = 14.sp, modifier = Modifier.padding(bottom = 14.dp))
+                        if (registering) SwField(displayName, { displayName = it }, "Your name", modifier = Modifier.padding(bottom = 12.dp))
+                        SwField(email, { email = it }, "Email", keyboard = KeyboardOptions(keyboardType = KeyboardType.Email))
+                        SwField(password, { password = it }, "Password", visual = PasswordVisualTransformation(), modifier = Modifier.padding(top = 12.dp))
+                        GradientButton(if (busy) "Please wait…" else if (registering) "Create account" else "Sign in", enabled = !busy && email.isNotBlank() && password.length >= 8 && (!registering || displayName.isNotBlank()),
+                            modifier = Modifier.padding(top = 18.dp), onClick = { run { Account.signIn(email, password, if (registering) displayName else null); password = "" } })
+                        Text(if (registering) "Already have an account? Sign in" else "New here? Create an account", color = SW.Aqua, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(top = 14.dp).clickable { registering = !registering; error = "" })
+                    }
+                } else {
+                    SwCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                SectionLabel("Saved rooms")
+                            }
+                            Text("Sign out", color = SW.TextDim, fontSize = 13.sp, modifier = Modifier.clickable { scope.launch { Account.signOut() } }.padding(bottom = 10.dp))
                         }
+                        if (saved.isEmpty()) Text("No saved rooms yet. Create one below.", color = SW.TextDim, fontSize = 14.sp)
+                        saved.forEach { r ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.name, color = SW.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(r.code + if (r.hasPin) " · PIN" else "", color = SW.TextDim, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                                }
+                                Text("Delete", color = SW.Danger, fontSize = 13.sp, modifier = Modifier.clickable { run { Account.deleteSaved(r.id); saved = Account.savedRooms() } }.padding(10.dp))
+                                Text("Start", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SW.Primary).clickable(enabled = !busy) { run { room = Account.open(r.id) } }.padding(horizontal = 18.dp, vertical = 10.dp))
+                            }
+                        }
+                        SwField(newName, { newName = it }, "New saved room name", modifier = Modifier.padding(top = 14.dp))
+                        GhostButton(if (busy) "Please wait…" else "Save a new room", modifier = Modifier.padding(top = 12.dp), onClick = {
+                            if (newName.isBlank()) error = "Give the room a name." else run { Account.createSaved(newName, null); newName = ""; saved = Account.savedRooms() }
+                        })
+                    }
+                }
+                SwCard {
+                    SectionLabel("Quick room")
+                    Text("One-off room with a new code. It disappears when everyone leaves.", color = SW.TextDim, fontSize = 14.sp)
+                    GhostButton("Create a quick room", modifier = Modifier.padding(top = 16.dp), onClick = {
+                        run { room = RelayHost.createRoom(server) }
                     })
                 }
             } else {
+                val link = BuildConfig.WEB_URL.trimEnd('/') + "/room/" + rm.code
                 SwCard {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { WaveOrb(active = sharing) }
                     Text("ROOM CODE", color = SW.TextDim, fontSize = 12.sp, letterSpacing = 2.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                     RoomCode(rm.code)
-                    Text("Open SyncWave on another phone and enter this code.", color = SW.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { QrImage(link, 170.dp) }
+                    Text("Scan this in SyncWave (or any camera) to join.", color = SW.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                     Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) { StatusPill(if (sharing) "Sharing this phone's audio" else "Ready to share", sharing) }
                 }
                 if (!sharing) {
@@ -249,6 +320,7 @@ class MainActivity : ComponentActivity() {
                             projection.launch((getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent())
                         } else micPermission.launch(Manifest.permission.RECORD_AUDIO)
                     })
+                    GhostButton("Back", onClick = { room = null })
                 } else {
                     OutlineButton("Stop sharing", {
                         startService(Intent(this@MainActivity, CaptureService::class.java).setAction(CaptureService.ACTION_STOP))

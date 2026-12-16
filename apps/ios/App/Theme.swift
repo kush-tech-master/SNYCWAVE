@@ -8,6 +8,11 @@ enum SW {
         return v.hasPrefix("http") ? v : "https://syncwave-relay.onrender.com"
     }()
 
+    /// The website; room QR codes encode <web>/room/CODE so any camera opens the site and this app reads the code.
+    static let webURL: String = {
+        let v = (Bundle.main.object(forInfoDictionaryKey: "SyncWaveWebURL") as? String) ?? ""
+        return (v.hasPrefix("http") ? v : "https://synccwave.vercel.app").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }()
     static let night = Color(red: 0.043, green: 0.027, blue: 0.125)
     static let card = Color(red: 0.082, green: 0.063, blue: 0.200)
     static let cardHi = Color(red: 0.118, green: 0.090, blue: 0.278)

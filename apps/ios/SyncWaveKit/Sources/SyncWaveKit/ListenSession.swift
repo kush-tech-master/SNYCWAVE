@@ -49,7 +49,8 @@ public final class ListenSession: ObservableObject {
         // A pasted web link may point at the page (…:3000, or a site whose relay lives elsewhere): try the link's origin,
         // then the same host on the relay's default port 4000, then the relay address typed in the app.
         var candidates: [URL] = []
-        if let link = parsed.server {
+        // an https link is the public website (the relay is the app's built-in address); only a LAN http link is a relay itself
+        if let link = parsed.server, link.scheme == "http" {
             candidates.append(link)
             if var c = URLComponents(url: link, resolvingAgainstBaseURL: false), c.port != 4000 {
                 c.port = 4000

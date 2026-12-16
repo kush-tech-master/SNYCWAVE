@@ -19,12 +19,22 @@ import GraphicEqIcon from '@mui/icons-material/GraphicEq';
 import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import LaptopMacIcon from '@mui/icons-material/LaptopMac';
 import MovieIcon from '@mui/icons-material/Movie';
+import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import { QrScanner } from './QrScanner';
 import { CODE_LENGTH, isValidCode, normalizeCode, type CreateRoomResponse } from '@syncwave/shared';
 import { checkHostSupport, type HostSupport } from '@/lib/capabilities';
 import { useAuth } from '@/lib/auth';
 import { useServerUrls } from '@/lib/config';
 import { getDeviceId, saveAdminKey } from '@/lib/identity';
 import { Bars, Logo } from './common';
+
+interface SavedRoom {
+  id: string;
+  name: string;
+  code: string;
+  hasPin: boolean;
+}
 
 export function Landing() {
   const router = useRouter();
@@ -38,8 +48,34 @@ export function Landing() {
   const [showOptions, setShowOptions] = useState(false);
   const [pin, setPin] = useState('');
   const [approval, setApproval] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [saved, setSaved] = useState<SavedRoom[]>([]);
+  const [opening, setOpening] = useState('');
 
   useEffect(() => setSupport(checkHostSupport()), []);
+
+  useEffect(() => {
+    if (!auth.user) return setSaved([]);
+    auth
+      .api<{ rooms: SavedRoom[] }>('/api/saved-rooms')
+      .then((r) => setSaved(r.rooms))
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.user]);
+
+  const startSaved = async (r: SavedRoom) => {
+    setOpening(r.id);
+    setCreateError('');
+    try {
+      getDeviceId('admin');
+      const res = await auth.api<{ code: string; adminKey: string }>(`/api/saved-rooms/${r.id}/open`, { body: {} });
+      saveAdminKey(res.code, res.adminKey);
+      router.push(`/host/${res.code}`);
+    } catch (e) {
+      setCreateError(e instanceof Error ? e.message : 'Could not open that room.');
+      setOpening('');
+    }
+  };
 
   const join = () => {
     const c = normalizeCode(code);
@@ -131,9 +167,17 @@ export function Landing() {
                 <Button size="large" variant="contained" color="secondary" onClick={join} disabled={code.length < CODE_LENGTH}>
                   Join
                 </Button>
-                <Typography variant="caption" color="text.secondary">
-                  Or just scan the host’s QR code with your camera.
-                </Typography>
+                <Button size="large" variant="outlined" color="secondary" startIcon={<QrCodeScannerIcon />} onClick={() => setScanning(true)}>
+                  Scan QR code
+                </Button>
+                <QrScanner
+                  open={scanning}
+                  onClose={() => setScanning(false)}
+                  onCode={(c) => {
+                    setScanning(false);
+                    router.push(`/room/${c}`);
+                  }}
+                />
               </Stack>
             </CardContent>
           </Card>
@@ -156,6 +200,29 @@ export function Landing() {
                   <Alert severity="info" variant="outlined">
                     On Mac, browsers can share a <b>tab’s</b> audio (not the whole system). Pick the tab with your music or video.
                   </Alert>
+                )}
+                {saved.length > 0 && (
+                  <Stack spacing={1}>
+                    <Typography variant="subtitle2" color="text.secondary">
+                      Your saved rooms
+                    </Typography>
+                    {saved.map((r) => (
+                      <Stack key={r.id} direction="row" spacing={1} alignItems="center">
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography noWrap sx={{ fontWeight: 700 }}>
+                            {r.name}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {r.code}
+                            {r.hasPin ? ' · PIN' : ''}
+                          </Typography>
+                        </Box>
+                        <Button size="small" variant="contained" startIcon={<PlayArrowIcon />} disabled={!!opening} onClick={() => void startSaved(r)}>
+                          {opening === r.id ? 'Opening…' : 'Start'}
+                        </Button>
+                      </Stack>
+                    ))}
+                  </Stack>
                 )}
                 <Typography variant="body2" color="text.secondary">
                   Create a room, share a Chrome/Edge tab (YouTube, a streaming site, a local video) and everyone who joins hears it in sync.
@@ -181,8 +248,16 @@ export function Landing() {
                 </Collapse>
                 {createError && <Alert severity="error">{createError}</Alert>}
                 <Button size="large" variant="contained" onClick={create} disabled={creating}>
-                  {creating ? 'Creating…' : 'Start a room'}
+                  {creating ? 'Creating…' : 'Start a new room'}
                 </Button>
+                {auth.enabled && !auth.user && (
+                  <Typography variant="caption" color="text.secondary">
+                    <a href="/login" style={{ color: 'inherit', fontWeight: 700 }}>
+                      Sign in
+                    </a>{' '}
+                    to save rooms and reuse the same code every time.
+                  </Typography>
+                )}
               </Stack>
             </CardContent>
           </Card>

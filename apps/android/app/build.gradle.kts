@@ -17,6 +17,9 @@ android {
         //   gradle :app:assembleRelease -PsyncwaveRelay=https://your-relay.onrender.com
         val relay = (project.findProperty("syncwaveRelay") as String?) ?: "https://syncwave-relay.onrender.com"
         buildConfigField("String", "DEFAULT_RELAY_URL", "\"$relay\"")
+        // the website: room QR codes encode <web>/room/CODE so a phone camera opens the site and this app reads the code
+        val web = (project.findProperty("syncwaveWeb") as String?) ?: "https://synccwave.vercel.app"
+        buildConfigField("String", "WEB_URL", "\"$web\"")
     }
     buildTypes {
         release {
@@ -40,4 +43,6 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.11.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0") // QR scanning with no camera permission
+    implementation("com.google.zxing:core:3.5.3") // QR generation
 }
