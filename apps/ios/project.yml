@@ -1,0 +1,38 @@
+# Generate the Xcode project with XcodeGen (brew install xcodegen), then open SyncWaveHost.xcodeproj:
+#   cd apps/ios && xcodegen
+# Set your development team in both targets; enable the App Groups capability with group.com.syncwave.host.
+name: SyncWaveHost
+options: { bundleIdPrefix: com.syncwave, deploymentTarget: { iOS: "15.0" } }
+packages:
+  SyncWaveKit: { path: SyncWaveKit }
+targets:
+  SyncWaveHost:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: SyncWaveKit
+      - target: Broadcast
+        embed: true
+    entitlements:
+      path: App/SyncWaveHost.entitlements
+      properties: { com.apple.security.application-groups: [group.com.syncwave.host] }
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.syncwave.host, INFOPLIST_KEY_UILaunchScreen_Generation: YES }
+  Broadcast:
+    type: app-extension
+    platform: iOS
+    sources: [Broadcast]
+    dependencies:
+      - package: SyncWaveKit
+    entitlements:
+      path: Broadcast/Broadcast.entitlements
+      properties: { com.apple.security.application-groups: [group.com.syncwave.host] }
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.syncwave.host.broadcast }
+    info:
+      path: Broadcast/Info.plist
+      properties:
+        CFBundleDisplayName: SyncWave Broadcast
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer

@@ -1,0 +1,27 @@
+# fly launch --copy-config --config deploy/fly.server.toml --dockerfile apps/server/Dockerfile
+app = "syncwave-relay"
+primary_region = "bom"   # Mumbai first; add sin / fra later
+
+[build]
+  dockerfile = "../apps/server/Dockerfile"
+
+[env]
+  PORT = "4000"
+  TRUST_PROXY = "1"
+  CORS_ORIGINS = "https://syncwave.example.com"
+  # fly secrets set REDIS_URL=... METRICS_TOKEN=... SENTRY_DSN=...
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  auto_stop_machines = "off"       # live rooms are in memory: never stop machines under traffic
+  min_machines_running = 1
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 1500
+    hard_limit = 2000
+
+[[http_service.checks]]
+  path = "/healthz"
+  interval = "15s"
+  timeout = "3s"

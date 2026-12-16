@@ -1,0 +1,44 @@
+# docker compose up --build        → http://localhost:3000   (relay on :4000, Redis internal)
+# docker compose --profile monitoring up   adds Prometheus on :9090
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]   # room state is ephemeral
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
+
+  mongo:
+    image: mongo:7
+    volumes: ["mongo-data:/data/db"]          # accounts + saved rooms are durable
+    healthcheck: { test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"], interval: 5s, timeout: 5s, retries: 10 }
+
+  server:
+    build: { context: ., dockerfile: apps/server/Dockerfile }
+    environment:
+      PORT: "4000"
+      REDIS_URL: redis://redis:6379
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: syncwave
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+      CORS_ORIGINS: http://localhost:3000
+      INSTANCE_ID: node-1
+      METRICS_TOKEN: dev-metrics-token
+    depends_on:
+      redis: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+    ports: ["4000:4000"]
+
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    environment:
+      SYNCWAVE_SERVER_URL: http://localhost:4000   # must be reachable from the browser
+    depends_on: [server]
+    ports: ["3000:3000"]
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:latest
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+
+volumes:
+  mongo-data:

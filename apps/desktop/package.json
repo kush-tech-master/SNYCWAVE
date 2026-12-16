@@ -1,0 +1,60 @@
+{
+  "name": "@syncwave/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SyncWave Local: runs the relay and web UI on this computer so phones on the same Wi-Fi can join with no cloud.",
+  "author": "SyncWave",
+  "main": "main.js",
+  "scripts": {
+    "prepare:app": "node scripts/prepare.mjs",
+    "start": "npm run prepare:app && electron .",
+    "smoke": "npm run prepare:app && SYNCWAVE_SMOKE=1 electron .",
+    "dist": "npm run prepare:app && electron-builder",
+    "dist:dir": "npm run prepare:app && electron-builder --dir"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "electron": "39.8.10",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.syncwave.local",
+    "productName": "SyncWave Local",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build",
+        "to": "app-build"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [
+        "dmg"
+      ],
+      "hardenedRuntime": true
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Audio"
+    },
+    "electronVersion": "39.8.10"
+  }
+}

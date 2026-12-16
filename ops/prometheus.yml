@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 10s
+scrape_configs:
+  - job_name: syncwave-relay
+    metrics_path: /metrics
+    authorization: { type: Bearer, credentials: dev-metrics-token }
+    static_configs:
+      - targets: ["server:4000"]
+# Useful Grafana panels / alerts:
+#   syncwave_rooms, syncwave_devices                         – load
+#   rate(syncwave_packets_dropped_total[1m]) by (reason)     – backpressure ⇒ a listener is on a bad link
+#   histogram_quantile(0.95, rate(syncwave_sync_error_ms_bucket[5m]))   – sync health (target < 20 ms)
+#   histogram_quantile(0.95, rate(syncwave_rtt_ms_bucket[5m]))
+#   rate(syncwave_joins_total{result!="ok"}[5m])             – failed joins / code guessing

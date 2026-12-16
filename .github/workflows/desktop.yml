@@ -1,0 +1,27 @@
+name: Desktop app
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+
+jobs:
+  package:
+    strategy:
+      matrix: { os: [macos-latest, windows-latest, ubuntu-latest] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @syncwave/web
+      - run: npm run dist -w @syncwave/desktop
+        env:
+          # Add signing secrets to ship signed/notarised installers (CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, ...)
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK == '' && 'false' || 'true' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syncwave-local-${{ matrix.os }}
+          path: |
+            apps/desktop/dist/*.dmg
+            apps/desktop/dist/*.exe
+            apps/desktop/dist/*.AppImage

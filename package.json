@@ -1,0 +1,39 @@
+{
+  "name": "syncwave",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SyncWave - stream a laptop's audio to every phone in the room, in sync.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm run dev -w @syncwave/server",
+    "dev:web": "npm run dev -w @syncwave/web",
+    "build": "npm run build -w @syncwave/server && npm run build -w @syncwave/web",
+    "start": "concurrently -n server,web -c cyan,magenta \"npm run start -w @syncwave/server\" \"npm run start -w @syncwave/web\"",
+    "local": "node scripts/local.mjs",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "loadtest": "node scripts/loadtest.mjs",
+    "gen:icons": "node scripts/gen-icons.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "concurrently": "^9.2.5",
+    "eslint": "^10.17.0",
+    "typescript": "~5.9",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^4.1.12",
+    "ws": "^8.23.2"
+  }
+}
