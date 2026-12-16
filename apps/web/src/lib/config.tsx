@@ -25,3 +25,14 @@ export function useServerUrls(): ServerUrls {
   const configured = useContext(Ctx);
   return useMemo(() => resolveServerUrls(configured), [configured]);
 }
+
+/**
+ * Base for account/API calls. When the relay is on another domain (Vercel site + Render relay) the browser would refuse to send the
+ * session cookie cross-site, so those calls go to this site's own /api/* (rewritten to the relay in next.config.ts) and the cookie is first-party.
+ * In local mode (no configured relay URL) the page talks to the relay directly.
+ */
+export function useApiBase(): string {
+  const configured = useContext(Ctx);
+  const urls = useServerUrls();
+  return configured ? '' : urls.http;
+}

@@ -8,6 +8,8 @@ const lanIps = Object.values(os.networkInterfaces())
   .filter((i): i is os.NetworkInterfaceInfo => !!i && i.family === 'IPv4' && !i.internal)
   .map((i) => i.address);
 
+const relay = (process.env.SYNCWAVE_SERVER_URL ?? process.env.NEXT_PUBLIC_SERVER_URL ?? '').replace(/\/+$/, '');
+
 const config: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname, '../../'),
@@ -17,6 +19,10 @@ const config: NextConfig = {
     resolveAlias: { '@eshaz/web-worker': './src/lib/stubs/web-worker.js' },
   },
   poweredByHeader: false,
+  // Account + saved-room API goes through this site so the session cookie is first-party (see useApiBase).
+  async rewrites() {
+    return relay ? [{ source: '/api/:path*', destination: `${relay}/api/:path*` }] : [];
+  },
   async headers() {
     return [
       {

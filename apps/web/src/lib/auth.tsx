@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useServerUrls } from './config';
+import { useApiBase } from './config';
 
 export interface User {
   id: string;
@@ -34,7 +34,7 @@ export class ApiError extends Error {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const urls = useServerUrls();
+  const apiBase = useApiBase();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,14 +42,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const raw = useCallback(
     async (path: string, init?: { method?: string; body?: unknown }) => {
       const hasBody = init?.body !== undefined;
-      return fetch(`${urls.http}${path}`, {
+      return fetch(`${apiBase}${path}`, {
         method: init?.method ?? (hasBody ? 'POST' : 'GET'),
         credentials: 'include',
         headers: hasBody ? { 'content-type': 'application/json' } : undefined,
         body: hasBody ? JSON.stringify(init!.body) : undefined,
       });
     },
-    [urls.http],
+    [apiBase],
   );
 
   const api = useCallback(
@@ -70,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const f = (await (await fetch(`${urls.http}/api/features`)).json()) as { accounts?: boolean };
+        const f = (await (await fetch(`${apiBase}/api/features`)).json()) as { accounts?: boolean };
         if (cancelled) return;
         setEnabled(!!f.accounts);
         if (f.accounts) {
@@ -90,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [urls.http, api]);
+  }, [apiBase, api]);
 
   const value = useMemo<AuthState>(
     () => ({
