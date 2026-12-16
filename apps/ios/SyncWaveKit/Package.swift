@@ -13,5 +13,7 @@ let package = Package(
         .executableTarget(name: "vector-check", dependencies: ["SyncWaveKit"]),
         .executableTarget(name: "relay-smoke", dependencies: ["SyncWaveKit"]),
         .executableTarget(name: "dsp-check", dependencies: ["SyncWaveKit"]),
+        .executableTarget(name: "listener-check", dependencies: ["SyncWaveKit"]),
+        .executableTarget(name: "listener-smoke", dependencies: ["SyncWaveKit"]),
     ]
 )

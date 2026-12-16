@@ -53,7 +53,7 @@ class CaptureService : Service() {
         startForegroundCompat()
         val data = i.getParcelableExtra<Intent>(EXTRA_PROJECTION_DATA) ?: return START_NOT_STICKY
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val proj = mpm.getMediaProjection(i.getIntExtra(EXTRA_RESULT_CODE, 0), data)
+        val proj = mpm.getMediaProjection(i.getIntExtra(EXTRA_RESULT_CODE, 0), data) ?: return START_NOT_STICKY
         // Android 14 requires a registered callback before capture starts
         proj.registerCallback(object : MediaProjection.Callback() { override fun onStop() { stopSelf() } }, Handler(Looper.getMainLooper()))
         projection = proj

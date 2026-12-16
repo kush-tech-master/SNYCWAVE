@@ -15,8 +15,10 @@ jobs:
       - run: npm run build -w @syncwave/server
       - run: swift run --package-path apps/ios/SyncWaveKit vector-check
       - run: swift run --package-path apps/ios/SyncWaveKit dsp-check
+      - run: swift run --package-path apps/ios/SyncWaveKit listener-check
       - run: swift build --package-path apps/ios/SyncWaveKit
       - run: node apps/ios/scripts/verify-swift-host.mjs
+      - run: node apps/ios/scripts/verify-swift-listener.mjs
 
   android-protocol:
     # Replays the same golden vectors against the Kotlin port. (Not yet run in a real CI: see apps/android/README.md)

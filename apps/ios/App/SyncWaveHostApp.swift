@@ -4,7 +4,14 @@ import SyncWaveKit
 
 @main
 struct SyncWaveHostApp: App {
-    var body: some Scene { WindowGroup { ContentView() } }
+    var body: some Scene {
+        WindowGroup {
+            TabView {
+                ListenView().tabItem { Label("Listen", systemImage: "speaker.wave.2") }
+                ContentView().tabItem { Label("Host", systemImage: "dot.radiowaves.left.and.right") }
+            }
+        }
+    }
 }
 
 /// Wraps the system broadcast picker (the only way to start a ReplayKit broadcast).

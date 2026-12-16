@@ -151,6 +151,7 @@ Safari) and HTTPS or `localhost`. Streaming *other apps* (YouTube, Spotify) from
 | App | Where | What is verified |
 |---|---|---|
 | iPhone (ReplayKit) | `apps/ios` | The Swift core (`SyncWaveKit`) is **verified on macOS**: byte-exact packets/clock/capture-clock vs the TypeScript golden vectors (368 checks), audio conversion + Opus, and a real end-to-end run (Swift host → relay → independent listener that decodes the Opus and finds the tones). The SwiftUI app and broadcast extension are **written but not compiled** (need full Xcode + a device). |
+| Both apps also **listen** | Listen tab | Join any room (web / laptop / desktop app / other phones) by code or link, keep playing with the screen off. iPhone core verified on macOS (`listener-check`, host → relay → listener, and a browser-hosted room played by the Swift listener); Android listener written, not compiled. |
 | Android (AudioPlaybackCapture) | `apps/android` | Kotlin protocol library + tests replaying the same vectors, and the app (MediaProjection service, MediaCodec Opus, OkHttp). **Written but not compiled or run** (no Kotlin/Android SDK on the build machine). |
 
 `packages/shared/test-vectors/protocol.json` is the contract: `packages/shared/src/vectors.test.ts` regenerates/validates it from the TypeScript code,

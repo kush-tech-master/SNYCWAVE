@@ -6,11 +6,11 @@ plugins {
 
 android {
     namespace = "com.syncwave.host"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.syncwave.host"
         minSdk = 29 // AudioPlaybackCapture and the platform Opus encoder need Android 10
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
     }

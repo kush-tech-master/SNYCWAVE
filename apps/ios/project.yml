@@ -17,7 +17,17 @@ targets:
     entitlements:
       path: App/SyncWaveHost.entitlements
       properties: { com.apple.security.application-groups: [group.com.syncwave.host] }
-    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.syncwave.host, INFOPLIST_KEY_UILaunchScreen_Generation: YES }
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.syncwave.host }
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: SyncWave
+        UILaunchScreen: {}
+        # keeps the audio engine and the relay connection alive with the screen locked / app in the background
+        UIBackgroundModes: [audio]
+        # a laptop running SyncWave Local is reached by its LAN address over plain http
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        NSLocalNetworkUsageDescription: SyncWave connects to a SyncWave relay on your Wi-Fi to play the room in sync.
   Broadcast:
     type: app-extension
     platform: iOS
